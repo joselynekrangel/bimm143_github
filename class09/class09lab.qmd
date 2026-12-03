@@ -1,0 +1,208 @@
+---
+title: "Class 09: Structural Bioinformatics (pt1)"
+format: pdf
+editor: visual
+toc: TRUE
+prefer-html: true
+---
+
+## Background
+
+The [PDB database](https://www.rcsb.org/) is the main repository of biomolecular structure information. Let's have a look at the composition of this database:
+
+Visit PDB and click: Analyze \> PDB Statistics \> Experimental Method \> Summary
+
+We can "scrape" data from this page with the **datapasta** package that we cna install from CRAN `install.packages("datapasta")`
+
+Then "Addins \> Paste as data.frame":
+
+```{r, echo=FALSE}
+pdb <- data.frame(
+    stringsAsFactors = FALSE,
+         check.names = FALSE,
+         `Molecular.Type.▼` = c("Protein/Oligosaccharide","Protein/NA","Protein (only)",
+                                "Other","Oligosaccharide (only)",
+                                "Nucleic acid (only)","Total"),
+             `Xray` = c(10716, 9341, 184731, 178, 11, 3216, 208193),
+                  EM = c(4037, 7520, 25754, 27, 1, 347, 37686),
+                 NMR = c(34, 288, 12904, 35, 6, 1599, 14866),
+         Integrative = c(8L, 27L, 365L, 4L, 0L, 3L, 407L),
+    Multiple.methods = c(11L, 8L, 232L, 0L, 1L, 15L, 267L),
+             Neutron = c(1L, 0L, 86L, 0L, 0L, 3L, 90L),
+               Other = c(0L, 0L, 32L, 0L, 4L, 1L, 37L),
+               Total = c(14807, 17184, 224104, 244, 23, 5184, 261546)
+       )
+pdb
+```
+
+> Q1: What percentage of structures in the PDB are solved by X-Ray and Electron Microscopy.
+
+```{r}
+pdb$Total 
+
+pdb$Xray
+pdb$EM
+```
+
+> Q2: What proportion of structures in the PDB are protein?
+
+```{r}
+total.ind <- pdb$Molecular.Type == "Total"
+pdb$Total[total.ind]
+
+protein.ind <- pdb$Molecular.Type == "Protein"
+pdb$Total[protein.ind]
+
+sum(pdb$Total[protein.ind]) / sum(pdb$Total[total.ind]) * 100
+
+protein.ind <- pdb$Molecular.Type == "Protein"
+pdb$Total[protein.ind]
+
+```
+
+> Q3: Skipped!!
+
+## The Mol-star Viewer
+
+This viewer is embedded into many newer bioinformatics databases including the PDB and UniProt. The viewer is also acessible from its homepage: https://molstar.org/viewer/
+
+![The HIV-Pr dimer bound to a drug molecule](1HSG.png)
+
+HIV-Protease (or HIV-PR for short) is a critical HIV enzyme required for virus replication. It is an Aspartal protease, which means it use Asp amino acid residues to cleave proteins.
+
+![The HIV-Pr dimer with both Asp 25](1HSGwAsp25.png)
+
+![Molecular surface display showing bidning site/inhibitor fit](1HSGwligand.png)
+
+## Bio3D in R
+
+The **bio3d** package is for structural bioninformatics and allows us to read structural data and perform bioinformatics analysis all within R itself:
+
+```{r}
+library(bio3d)
+
+
+hiv <- read.pdb("1hsg")
+```
+
+```{r}
+hiv 
+```
+
+```{r}
+head(hiv$atom)
+```
+
+```{r}
+pdbseq(hiv)
+```
+
+### Quick structure viz in R
+
+We can use the new **bio3d.view** package to more easily view structures quickly in R:
+
+```{r}
+library(bio3dview)
+```
+
+```{r}
+view.pdb(hiv)
+```
+
+```{r}
+
+asp <- atom.select(hiv,resno=25)
+
+view.pdb(hiv,
+         highlight=asp, 
+         highlight.style="spacefill")
+```
+
+## Predict the dynamics of ADK
+
+Let’s read a new PDB structure of Adenylate Kinase and perform Normal mode analysis.
+
+```{r}
+adk <- read.pdb("6s36")
+m <- nma(adk)
+plot(m)
+```
+
+Also make a little molecular moview (trajectory) for viewing in Mol-star
+
+```{r}
+mktrj(m, file="adk_dynamics.pdb")
+```
+
+```{r}
+view.nma(m)
+```
+
+> Q4: Water molecules normally have 3 atoms. Why do we see just one atom per water molecule in this structure?
+
+It appears as only one atom because X-ray crystallography cannot resolved the hydrogen atoms clearly. 
+
+> Q5: There is a critical “conserved” water molecule in the binding site. Can you identify this water molecule? What residue number does this water molecule have
+
+The critical water molecule in the bidning site is water 301 (HOH 301). 
+
+> Q6: Generate and save a figure clearly showing the two distinct chains of HIV-protease along with the ligand. You might also consider showing the catalytic residues ASP 25 in each chain and the critical water (we recommend “Ball & Stick” for these side-chains). Add this figure to your Quarto document.
+
+
+
+```{r}
+knitr::include_graphics("1HSG.png")
+```
+
+
+## Reading PDB file data into R
+
+
+> Q7: How many amino acid residues are there in this pdb object? 
+
+```{r}
+sum(hiv$calpha)
+```
+
+
+> Q8: Name one of the two non-protein residues? 
+
+```{r}
+hiv <- read.pdb("1hsg")
+```
+
+```{r}
+unique(hiv$atom$resid[hiv$atom$type == "HETATM"])
+```
+
+
+
+> Q9: How many protein chains are in this structure? 
+
+```{r}
+length(unique(hiv$atom$chain[hiv$calpha]))
+```
+
+
+## Predicting functional motions of a single structure
+
+
+```{r}
+library(bio3d)
+adk <- read.pdb("6s36")
+```
+
+
+
+
+```{r}
+m <- nma(adk)
+plot(m)
+```
+
+
+```{r}
+view.nma(m, pdb=adk)
+```
+
+

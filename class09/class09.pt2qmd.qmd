@@ -1,0 +1,64 @@
+---
+title: "class09.pt1.2"
+format: html
+editor: visual
+toc: TRUE 
+---
+
+## Background
+
+Here we complete lab 9, section 5, all about comparative analysis of protein structures.
+
+## Set up
+
+Load the packages we need for our full analysis:
+
+```{r}
+library(ggplot2)
+library(bio3d)
+library(msa)
+```
+
+> Q10. Which of the packages above is found only on BioConductor and not CRAN?
+
+The msa package is found only on BioConductor. 
+
+> Q11. Which of the above packages is not found on BioConductor or CRAN?:
+
+bio3dview is not found on BioConductor or CRAN. 
+
+> Q12. True or False? Functions from the pak package can be used to install packages from GitHub and BitBucket?
+
+True
+
+## Analysis Pipeline
+
+The main input will be a single database ID (acession number). We can change this in the future to run our analysis on any protein family.
+
+```{r}
+id <- "1ake_A"
+```
+
+```{r}
+aa <- get.seq(1ake_A)
+```
+
+> Q13. How many amino acids are in this sequence, i.e. how long is this sequence?
+
+Align and superpose structures:
+
+for the plots:
+
+```{r}
+plot(pc.xray, pc.axes=c(1,2))
+```
+
+```{r}
+view.pca(pc.xray)
+```
+
+```{r}
+pc1 <- mktrj(pc.xray, pc=1, file="pc_1.pdb")
+```
+
+We can view this trajectory in Mol-star...

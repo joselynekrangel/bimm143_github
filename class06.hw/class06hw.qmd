@@ -1,0 +1,154 @@
+---
+title: "Class 06 Homework"
+author: Joselyne Rangel (A17319396)
+format: html
+toc: true 
+---
+
+## Section 1: Improving analysis code by writing functions
+
+```{r}
+library(bio3d)
+```
+
+
+# Part A: Improving the code
+
+```{r}
+
+# Original data frame
+df <- data.frame(a = 1:10,b = seq(200, 400, length.out = 10),c = 11:20,d = NA
+)
+
+# Create a normalization function
+normalize <- function(x) {
+
+  if (all(is.na(x))) {
+    return(x)
+  }
+
+  min_value <- min(x, na.rm = TRUE)
+  max_value <- max(x, na.rm = TRUE)
+
+  if (min_value == max_value) {
+    return(rep(0, length(x)))
+  }
+
+  result <- (x - min_value) / (max_value - min_value)
+
+  return(result)
+}
+
+# Apply the function to all columns
+df[] <- lapply(df, normalize)
+
+# Display results
+print(df)
+
+```
+
+# Part B: Protein Analysis 
+
+```{r}
+
+library(bio3d)
+
+# Read protein structures
+s1 <- read.pdb("4AKE")
+s2 <- read.pdb("1AKE")
+s3 <- read.pdb("1E4Y")
+
+# Select chain A and alpha-carbon atoms
+s1.chainA <- trim.pdb(s1, chain = "A", elety = "CA")
+s2.chainA <- trim.pdb(s2, chain = "A", elety = "CA")
+s3.chainA <- trim.pdb(s3, chain = "A", elety = "CA")
+
+# Extract B-factor values
+s1.b <- s1.chainA$atom$b
+s2.b <- s2.chainA$atom$b
+s3.b <- s3.chainA$atom$b
+
+# Plot each protein
+plotb3(s1.b, sse = s1.chainA, typ = "l",
+       ylab = "B-factor", main = "4AKE")
+
+plotb3(s2.b, sse = s2.chainA, typ = "l",
+       ylab = "B-factor", main = "1AKE")
+
+plotb3(s3.b, sse = s3.chainA, typ = "l",
+       ylab = "B-factor", main = "1E4Y")
+
+```
+
+
+
+# Q1. What type of object is returned from the read.pdb() function? 
+
+```{r}
+class(s1)
+```
+
+
+# Q2. What does the `trim.pdb()` function do? 
+- The `trim.pdb()` function pulls specific parts of the pdb structure based of your selected criteria.  
+
+
+# Q3. What input parameter would turn off the marginal black and grey rectangles in the plots and what do they represent in this case?
+To remove the marginal black and grey rectangles, I will use the function `sse=NULL` (as shown below). The rectangles represent the alpha helicases beta strands. 
+
+```{r}
+plotb3(s1.b, sse = NULL, typ = "l",
+       ylab = "B-factor")
+```
+
+
+# Q4. What would be a better plot to compare across the different proteins?
+A better plot would be the an overlaid line plot, as it would allow the trends of the three proteins to be visible. 
+
+# Q5. Which proteins are more similar to each other in their B-factor trends. How could you quantify this?
+
+```{r}
+# Check the lengths of the B-factor vectors
+length(s1.b)
+length(s2.b)
+length(s3.b)
+```
+
+# They have the same lengths so we need another way to differntiate them by. 
+
+```{r}
+# Combine B-factor values
+bfactors <- rbind(s1.b, s2.b, s3.b)
+
+# Name the rows
+rownames(bfactors) <- c("4AKE", "1AKE", "1E4Y")
+
+# Calculate distances
+d <- dist(bfactors)
+
+# Perform hierarchical clustering
+hc <- hclust(d)
+
+# Generate dendrogram
+plot(hc, main = "Protein B-factor Similarity")
+```
+
+
+# Q6. How would you generalize the original code above to work with any set of input protein structures?
+- other pdf 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

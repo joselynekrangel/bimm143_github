@@ -1,0 +1,456 @@
+---
+title: "Class 11: AlphaFold Analysis"
+format: pdf
+editor: visual
+Author: Joselyne Rangel 
+toc: TRUE
+---
+
+## Background
+
+We ran 3 AlphaFold2 predictions,
+
+- HIV-PR_monomer
+- HIV-PR_dimer
+- My find-a-gene protein sequence
+
+Here we analyze the resulting models and make some diagnostic plots that inform on model reliability.
+
+## 1. HIV-PR Monomer
+
+### Read AF models
+
+```{r}
+list.files(path="HIVPr_monomer_94b5b/",
+           full.names = FALSE,
+           pattern=".pdb")
+```
+
+```{r}
+pdb_files <- list.files(path="HIVPr_monomer_94b5b/",
+                        full.names = TRUE, 
+                        pattern=".pdb")
+
+basename(pdb_files)
+```
+
+```{r}
+library(bio3d)
+
+pdbs <- pdbaln(pdb_files, fit=TRUE, exefile="msa")
+pdbs
+```
+
+### RMSD
+
+Calculate the RMSD of all models to each other (i.e pairwise RMSD)
+
+```{r}
+rd <- rmsd(pdbs, fit=T)
+```
+
+```{r}
+range(rd)
+```
+
+and make a heatmap display:
+
+```{r}
+library(pheatmap)
+
+colnames(rd) <- paste0("m",1:5)
+rownames(rd) <- paste0("m",1:5)
+pheatmap(rd)
+```
+
+### RMSF
+
+Calculate RMSF - how far apart each amino-acid is accross all 5 AlphaFold models.
+
+```{r}
+rf <- rmsf(pdbs$xyz)
+
+plotb3(rf, sse=pdbs)
+abline(v=100, col="hotpink", ylab="RMSF")
+```
+
+### Residue Conservation
+
+Read the AF MSA
+
+```{r}
+aln_file <- list.files(path="HIVPr_monomer_94b5b/",
+                       pattern=".a3m$",
+                        full.names = TRUE)
+#aln_file
+aln <- read.fasta(aln_file[1], to.upper = TRUE)
+```
+
+We can score residue conservation in the alignment with the conserv() function.
+
+```{r}
+sim <- conserv(aln)
+```
+
+Plot this conservation result:
+
+```{r}
+plot(sim, typ="h")
+```
+
+```{r}
+con <- consensus(aln, cutoff = 0.9)
+con$seq
+```
+
+For a final visualization of these functionally important sites we can map this conservation score to the Occupancy column of a PDB file for viewing in molecular viewer programs such as Mol\*, PyMol, VMD, chimera etc.
+
+```{r}
+m1.pdb <- read.pdb(pdb_files[1])
+occ <- vec2resno(sim[1:99], m1.pdb$atom$resno)
+write.pdb(m1.pdb, o=occ, file="m1_conserv.pdb")
+```
+
+### AF Scores (pLDDT & PAE score plots)
+
+The pLDDT scores are stored in the PDB models "B-Factor" col and in a separate JSON format file in the results directory. We can use either:
+
+```{r}
+plotb3(pdbs$b[1,], typ="l", lwd=2, sse=pdbs)
+points(pdbs$b[2,], typ="l", col="red")
+points(pdbs$b[3,], typ="l", col="blue")
+points(pdbs$b[4,], typ="l", col="darkgreen")
+points(pdbs$b[5,], typ="l", col="orange")
+abline(v=100, col="gray")
+
+#plot(m1.pdb$atom$b[m1.pdb$calpha], type="h")
+```
+
+
+```{r}
+library(jsonlite)
+
+monomer_json <- list.files(
+  path="HIVPr_monomer_94b5b/",
+  pattern="\\.json$",
+  full.names=TRUE
+)
+
+basename(monomer_json)
+
+monomer_score_file <- monomer_json[
+  grepl("scores_rank_001|rank_001.*scores",
+        basename(monomer_json))
+][1]
+
+monomer_scores <- jsonlite::fromJSON(monomer_score_file)
+
+names(monomer_scores)
+
+monomer_pae <- as.matrix(
+  monomer_scores$pae
+)
+
+image(
+  monomer_pae,
+  col=rev(heat.colors(50)),
+  main="HIV-PR Monomer PAE",
+  xlab="Residue",
+  ylab="Residue"
+)
+```
+
+
+
+
+
+
+
+
+## 2. HIV-PR Dimer
+
+### Read AF models
+
+```{r}
+list.files(path="HIVPr_dimer_23119",
+           full.names=FALSE,
+           pattern="\\.pdb$")
+
+dimer_files <- list.files(path="HIVPr_dimer_23119",
+                          full.names=TRUE,
+                          pattern="\\.pdb$")
+
+basename(dimer_files)
+
+dimer_pdbs <- pdbaln(dimer_files, fit=TRUE,
+                     exefile="msa")
+
+dimer_pdbs
+```
+
+### RMSD
+
+```{r}
+dimer_rd <- rmsd(dimer_pdbs, fit=TRUE)
+
+range(dimer_rd)
+
+colnames(dimer_rd) <- paste0("m", 1:5)
+rownames(dimer_rd) <- paste0("m", 1:5)
+
+pheatmap(dimer_rd)
+```
+
+
+### RMSF
+
+```{r}
+rf <- rmsf(pdbs$xyz)
+
+plotb3(rf, sse=pdbs)
+abline(v=100, col="hotpink", ylab="RMSF")
+```
+
+
+### Residue Conservation
+
+```{r}
+dimer_aln_file <- list.files(
+  path="HIVPr_dimer_23119",
+  pattern="\\.a3m$",
+  full.names=TRUE
+)
+
+dimer_aln_file
+```
+
+```{r}
+dimer_aln <- read.fasta(
+  dimer_aln_file[1],
+  to.upper=TRUE
+)
+
+dimer_sim <- conserv(dimer_aln)
+
+plot(dimer_sim, type="h")
+```
+
+
+```{r}
+dimer_con <- consensus(dimer_aln, cutoff=0.9)
+
+dimer_con$seq
+```
+
+
+
+### pLDDT & PAE score plots
+
+```{r}
+plotb3(dimer_pdbs$b[1,],
+       typ="l",
+       lwd=2)
+
+points(dimer_pdbs$b[2,], typ="l", col="red")
+points(dimer_pdbs$b[3,], typ="l", col="blue")
+points(dimer_pdbs$b[4,], typ="l", col="darkgreen")
+points(dimer_pdbs$b[5,], typ="l", col="orange")
+
+abline(v=99.5, col="gray")
+```
+
+
+```{r}
+library(jsonlite)
+
+monomer_json <- list.files(
+  path="HIVPr_monomer_94b5b/",
+  pattern="\\.json$",
+  full.names=TRUE
+)
+
+basename(monomer_json)
+
+monomer_score_file <- monomer_json[
+  grepl("scores_rank_001|rank_001.*scores",
+        basename(monomer_json))
+][1]
+
+monomer_scores <- jsonlite::fromJSON(monomer_score_file)
+
+names(monomer_scores)
+
+monomer_pae <- as.matrix(
+  monomer_scores$pae
+)
+
+image(
+  monomer_pae,
+  col=rev(heat.colors(50)),
+  main="HIV-PR Monomer PAE",
+  xlab="Residue",
+  ylab="Residue"
+)
+```
+
+
+
+## 3. My Find-A-Gene Sequence
+
+### Read AF models
+
+```{r}
+list.dirs(path="RBP4_daf68", recursive=FALSE)
+```
+
+
+```{r}
+rbp4_path <- "RBP4_daf68"
+
+list.files(path=rbp4_path,
+           full.names=FALSE,
+           pattern="\\.pdb$")
+
+rbp4_files <- list.files(
+  path=rbp4_path,
+  full.names=TRUE,
+  pattern="\\.pdb$"
+)
+
+basename(rbp4_files)
+
+rbp4_pdbs <- pdbaln(
+  rbp4_files,
+  fit=TRUE,
+  exefile="msa"
+)
+
+rbp4_pdbs
+```
+
+
+
+
+### RMSD
+
+```{r}
+rbp4_rd <- rmsd(rbp4_pdbs, fit=TRUE)
+
+range(rbp4_rd)
+
+colnames(rbp4_rd) <- paste0("m", 1:5)
+rownames(rbp4_rd) <- paste0("m", 1:5)
+
+pheatmap(rbp4_rd)
+```
+
+
+
+
+
+### RMSF
+
+
+```{r}
+rbp4_rf <- rmsf(rbp4_pdbs$xyz)
+
+plotb3(rbp4_rf)
+```
+
+
+### Residue Conservation
+
+```{r}
+rbp4_aln_file <- list.files(
+  path=rbp4_path,
+  pattern="\\.a3m$",
+  full.names=TRUE
+)
+
+rbp4_aln_file
+
+rbp4_aln <- read.fasta(
+  rbp4_aln_file[1],
+  to.upper=TRUE
+)
+
+rbp4_sim <- conserv(rbp4_aln)
+
+plot(rbp4_sim, type="h")
+```
+
+```{r}
+rbp4_con <- consensus(rbp4_aln, cutoff=0.9)
+
+rbp4_con$seq
+```
+
+
+
+### pLDDT & PAE score plots
+
+```{r}
+plotb3(rbp4_pdbs$b[1,],
+       typ="l",
+       lwd=2)
+
+points(rbp4_pdbs$b[2,], typ="l", col="red")
+points(rbp4_pdbs$b[3,], typ="l", col="blue")
+points(rbp4_pdbs$b[4,], typ="l", col="darkgreen")
+points(rbp4_pdbs$b[5,], typ="l", col="orange")
+```
+
+
+```{r}
+library(jsonlite)
+
+
+rbp4_json <- list.files(
+  path="RBP4_daf68",
+  pattern="\\.json$",
+  full.names=TRUE
+)
+
+
+basename(rbp4_json)
+
+
+rbp4_score_file <- rbp4_json[
+  grepl("scores_rank_001|rank_001.*scores",
+        basename(rbp4_json))
+][1]
+
+
+rbp4_scores <- jsonlite::fromJSON(rbp4_score_file)
+
+
+names(rbp4_scores)
+
+
+rbp4_pae <- if (!is.null(rbp4_scores$pae)) {
+  as.matrix(rbp4_scores$pae)
+} else {
+  as.matrix(rbp4_scores$predicted_aligned_error)
+}
+
+
+image(
+  rbp4_pae,
+  col=rev(heat.colors(50)),
+  main="Human RBP4 PAE",
+  xlab="Residue",
+  ylab="Residue"
+)
+```
+
+
+
+
+
+
+
+
+
+
+
+
